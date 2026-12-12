@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cedar Ridge Property Management on Claude</title>
+<style>
+  :root {
+    --night: #121a2c;      /* sky after the office closes */
+    --night-2: #1a2440;
+    --line: #5d6f9c;       /* survey lines */
+    --window: #ffd58a;     /* a lit window */
+    --window-hot: #fff3d6;
+    --brass: #c9975b;      /* a key */
+    --paper: #eef1f8;
+    --mute: #93a0c2;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(1200px 800px at 32% 45%, var(--night-2), var(--night) 70%);
+    color: var(--paper); font-family: var(--sans); overflow: hidden;
+  }
+  header { position: fixed; top: 22px; left: 28px; z-index: 3; max-width: 30rem; pointer-events: none; }
+  header h1 { font: 400 clamp(1.5rem, 2.4vw, 2.2rem)/1.1 var(--serif); margin: 0 0 .35rem; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--mute); font-size: .92rem; line-height: 1.45; }
+  .views { position: fixed; top: 22px; right: 28px; z-index: 5; display: flex; gap: 2px; background: #0d1322; border: 1px solid #2b385c; border-radius: 999px; padding: 3px; }
+  .views button { all: unset; cursor: pointer; padding: .45rem .95rem; border-radius: 999px; font-size: .85rem; color: var(--mute); }
+  .views button[aria-pressed="true"] { background: var(--window); color: #2a1f08; }
+  .views button:focus-visible, .node:focus-visible, .copy:focus-visible, .close:focus-visible, .list a:focus-visible { outline: 2px solid var(--window-hot); outline-offset: 3px; }
+
+  svg { position: fixed; top: 0; left: 0; bottom: 0; width: 100%; height: 100%; transition: width .28s cubic-bezier(.3,.7,.2,1); }
+  body.reading svg { width: calc(100% - min(31rem, 100%)); }
+  .link { stroke: var(--line); stroke-width: 1; opacity: .5; fill: none; }
+  .link.cross { opacity: 0; stroke: var(--window); stroke-dasharray: 3 5; transition: opacity .2s; }
+  .link.cross.on { opacity: .8; }
+  .link.trunk { stroke-width: 1.2; opacity: .26; }
+  .link.on:not(.cross) { stroke: var(--window); opacity: .85; stroke-dasharray: 2 8; animation: flow 1.1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -20; } }
+  .star { fill: #cfd9f5; }
+  .star.tw { animation: tw 4.5s ease-in-out infinite; animation-delay: var(--d); }
+  @keyframes tw { 50% { opacity: .08; } }
+  .node { cursor: pointer; touch-action: none; }
+  .node.hub { cursor: grab; }
+  .node circle.dot { fill: var(--window); transition: r .15s, fill .15s; }
+  .node circle.halo { fill: var(--window); opacity: .13; }
+  .node.leaf { cursor: default; }
+  .node.leaf circle.dot { fill: #b9c4e2; }
+  .node.doc circle.dot, .node.rule circle.dot { fill: var(--brass); }
+  .node.hub circle.dot { fill: var(--window-hot); }
+  .node text { fill: var(--paper); font: 500 13px var(--sans); paint-order: stroke; stroke: var(--night); stroke-width: 4px; stroke-linejoin: round; }
+  .node.leaf text { fill: #c5cfea; font-size: 11.5px; font-weight: 400; opacity: 0; transition: opacity .25s; }
+  .node.leaf.on text { opacity: 1; }
+  .node.hub text { font: 400 19px var(--serif); }
+  .node.doc text, .node.rule text { font-size: 12px; fill: #dfe5f5; }
+  .node:hover circle.dot, .node.on circle.dot { fill: var(--window-hot); }
+  svg.dim .node:not(.on):not(.hub), svg.dim .link:not(.on) { opacity: .2; }
+  svg.dim .link.cross:not(.on) { opacity: 0; }
+  .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.1s cubic-bezier(.3,.7,.2,1) forwards; animation-delay: var(--d); }
+  .pop { opacity: 0; animation: pop .5s ease-out forwards; animation-delay: var(--d); }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes pop { to { opacity: 1; } }
+
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(31rem, 100%); z-index: 6; background: #0e1526f2; border-left: 1px solid #2b385c;
+    padding: 4.2rem 1.9rem 2rem; overflow-y: auto; transform: translateX(102%); transition: transform .28s cubic-bezier(.3,.7,.2,1); backdrop-filter: blur(6px); }
+  aside.open { transform: none; }
+  aside h2 { font: 400 1.75rem/1.15 var(--serif); margin: 0 0 .9rem; }
+  aside dl { margin: 0 0 1.1rem; display: grid; grid-template-columns: auto 1fr; gap: .35rem .9rem; font-size: .92rem; line-height: 1.45; }
+  aside dt { color: var(--mute); }
+  aside dd { margin: 0; }
+  aside p { font-size: .95rem; line-height: 1.55; max-width: 60ch; }
+  pre { white-space: pre-wrap; background: #080d1a; border: 1px solid #263252; border-radius: 6px; padding: 1rem 1.05rem; font: 13px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #dfe6fa; margin: 0 0 .7rem; }
+  .copy { all: unset; cursor: pointer; background: var(--window); color: #2a1f08; padding: .6rem 1.1rem; border-radius: 6px; font-weight: 600; font-size: .92rem; }
+  .close { all: unset; cursor: pointer; position: absolute; top: 1.2rem; right: 1.4rem; color: var(--mute); font-size: .9rem; padding: .3rem .5rem; }
+  blockquote { margin: 0; padding-left: 1rem; border-left: 2px solid var(--brass); color: #cbd3ea; font: italic .95rem/1.6 var(--serif); }
+  aside h3 { font: 600 .74rem var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); margin: 1.6rem 0 .5rem; }
+  .open-claude { margin-left: .9rem; color: var(--window); font-size: .92rem; }
+  .uses { margin-top: 1.2rem; font-size: .9rem; color: var(--mute); }
+  .uses a { color: var(--window); }
+
+  .list { display: none; position: fixed; inset: 0; overflow-y: auto; padding: 7.5rem 28px 4rem; z-index: 2; }
+  .list section { max-width: 44rem; margin: 0 auto 2.2rem; }
+  .list h2 { font: 400 1.3rem var(--serif); border-bottom: 1px solid #2b385c; padding-bottom: .4rem; }
+  .list ul { list-style: none; padding: 0; margin: 0; }
+  .list li { padding: .55rem 0; border-bottom: 1px solid #1f2a47; line-height: 1.45; }
+  .list a { color: var(--paper); text-decoration: none; font-weight: 600; }
+  .list span { color: var(--mute); font-size: .9rem; display: block; }
+  body.as-list svg { display: none; } body.as-list .list { display: block; } body.as-list { overflow: auto; }
+  footer { position: fixed; left: 28px; bottom: 18px; color: var(--mute); font-size: .8rem; z-index: 3; }
+  @media (max-width: 760px) { header { position: static; padding: 4.2rem 20px 0; max-width: none; } .list { position: static; padding: 1.5rem 20px 3rem; } footer { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .draw, .pop { animation: none; stroke-dashoffset: 0; opacity: 1; } aside, svg { transition: none; } .link.on:not(.cross), .star.tw { animation: none; } }
+  @media print { body { background: #fff; color: #000; overflow: visible; } svg, .views, footer, aside { display: none; } .list { display: block; position: static; } .list a { color: #000; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p id="sub"></p>
+</header>
+<div class="views" role="group" aria-label="View">
+  <button id="vmap" aria-pressed="true">Map</button>
+  <button id="vlist" aria-pressed="false">List</button>
+</div>
+<svg id="map" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Map of workflows, documents and rules"></svg>
+<div class="list" id="list"></div>
+<aside id="panel" aria-live="polite"><button class="close" id="close">Close</button><div id="body"></div></aside>
+<footer id="foot"></footer>
+<script>
+const KIT = {"company": "Cedar Ridge Property Management", "footer": "Sample kit for a made-up company. A real kit is written from your intake form and documents.", "workflows": [{"name": "Maintenance triage", "who": "Maintenance coordinator", "when": "Every new request", "paste": ["the request", "property type", "time received"], "prompt": "Here is a maintenance request: [message]. Property: [type]. Received: [day and time].\n1. Classify it: emergency, urgent (within 24 hours), routine, or resident responsibility under our lease. Give the reason in one line and cite the lease section.\n2. List up to three questions to ask the resident before sending a vendor.\n3. Draft the reply to the resident.\n4. Draft the work order note for the vendor.\n5. Say whether the owner must approve this under our management agreement.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "example": "Urgent. Active leak under the kitchen sink, contained in a bucket. Reply: \"Hi Dana, thanks for catching it early. Please turn the small valve under the sink clockwise until it stops. A plumber will contact you today.\"", "uses": ["Lease", "Owner agreement", "Vendor list"], "why": "It asks for the classification and the reason before any drafting, so a person can overrule the urgency call in one glance."}, {"name": "Resident replies", "who": "Everyone", "when": "Any resident email longer than a line", "paste": ["the message", "facts you know"], "prompt": "Draft a reply to this resident message: [message]. Facts I know: [facts].\nAnswer the question in the first sentence. Use our lease and house rules for anything about fees, pets, parking, guests or notice, and quote the section. If the answer is no, say what they can do instead. Under 120 words. Then list anything you were unsure about.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Lease", "House rules", "Resident FAQ"], "example": "Hi Marcus, yes, your brother can stay for the week. Under the lease (section 9), guests may stay up to 14 nights in a six-month period without being added. He can park in visitor space 4. Unsure about: whether he has already stayed this year.", "why": "\"Answer in the first sentence\" stops the long wind-up, and the unsure list tells you exactly what to check before sending."}, {"name": "Owner monthly update", "who": "Property managers", "when": "Month end", "paste": ["statement figures", "your notes"], "prompt": "Write this month's owner update for [property address] from these figures and notes: [figures] [notes].\nOrder: 1) rent collected and amount paid to owner, 2) anything that needs the owner's decision, with options and our recommendation, 3) maintenance done and cost, 4) what to expect next month.\nUnder 200 words. Do not add figures I did not give you.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Owner agreement"], "example": "October rent of $1,850 was collected on the 2nd and $1,665 was paid to you on the 10th. One decision needed: the water heater is 14 years old and leaking at the base. Repair is about $280, replacement $1,450. We recommend replacing it.", "why": "Owners read the money and the decisions first, so the order is fixed, and it is told not to invent figures."}, {"name": "Listing description", "who": "Leasing agent", "when": "Every new vacancy", "paste": ["address and specs", "rent and deposit", "pet policy"], "prompt": "Write a rental listing for: [address, beds, baths, square feet, rent, deposit, pet policy, available date, features].\nGive me a headline under 60 characters, a 90-word description and a bullet list of features. Describe the property and location only, never who should live there. Then list any fair housing concerns in my notes.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "example": "Updated 3-bed near Camel's Back Park, fenced yard. Three bedrooms and two baths across 1,450 square feet, with a new range and dishwasher and a one-car garage.", "uses": ["House rules"], "why": "It limits the description to the home and the location, and has Claude flag fair housing concerns in your notes instead of quietly repeating them."}, {"name": "Late rent sequence", "who": "Bookkeeper", "when": "Rent unpaid after the grace period", "paste": ["amount owed", "days late", "payment history"], "prompt": "Resident [first name] at [address] owes [amount] for [month]. Days late: [number]. Payment history: [notes].\nDraft three messages: a friendly reminder, a firm second notice, and a final message before formal notice. Use the late fee and grace period from our lease and quote the section. Offer a payment plan only if our documents allow it.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Lease", "Notice templates"], "example": "Friendly reminder: Hi Priya, a quick note that November rent of $1,400 hasn't reached us yet. Under the lease (section 4) a late fee applies after the 5th [CHECK]. You can pay through the portal today, or call us if something has come up.", "why": "All three messages are written at once so the tone escalates evenly, and the fee comes from your lease, not from Claude's memory."}, {"name": "Lease renewal offer", "who": "Property managers", "when": "90 days before lease end", "paste": ["current and new rent", "lease end date", "comparable rents"], "prompt": "Draft a renewal offer for [resident first name] at [address]. Current rent [amount], proposed rent [amount], lease end [date], terms offered: [terms]. Open with thanks, state the new terms plainly, give the reply-by date, and say what happens if we do not hear back. Under 150 words.\nThen draft a two-line note to the owner explaining the proposed rent using these comparable rents: [comps].\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Lease"], "example": "Hi Sam, thank you for two great years at 412 Alder. We'd like to offer a 12-month renewal at $1,625 a month, starting March 1. Please let us know by January 15. If we don't hear back, the lease continues month to month at $1,700 [CHECK].", "why": "The resident letter and the owner note come from the same numbers, so they can never disagree."}, {"name": "Move-out and deposit letter", "who": "Property managers", "when": "Notice to vacate, then after inspection", "paste": ["move-out date", "inspection notes", "costs and deposit held"], "prompt": "Part A. Draft move-out instructions for [resident] at [address], moving out [date], using our move-out checklist.\nPart B. From these inspection notes and costs, draft the deposit itemization letter: [notes] [costs] [deposit held]. List each deduction with the amount and reason, separate normal wear from damage, and show the math.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Lease", "Move-out checklist", "Notice templates"], "example": "Deposit held: $1,500. Deductions: carpet cleaning, pet stains in bedroom 2, $180 (damage). Replace broken blind, living room, $45 (damage). Scuffed paint in hallway, $0 (normal wear). Refund due: $1,275.", "why": "It makes Claude show the math and separate wear from damage, the two things deposit disputes turn on."}, {"name": "Inspection report", "who": "Property managers", "when": "After any inspection", "paste": ["your notes, room by room"], "prompt": "Turn these inspection notes into a report for the owner: [notes].\nGroup by room. For each item give condition, action needed, urgency and who pays under the lease and management agreement. End with a three-line summary and a list of items I should photograph.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Lease", "Owner agreement"], "example": "Kitchen. Faucet drips at the base: repair, routine, owner pays. Range hood filter greasy: clean, routine, resident responsibility under the lease (section 11). Summary: home is well kept, one plumbing repair, no safety items. Photograph: faucet base, hood filter.", "why": "Grouping by room with urgency and who pays turns rough notes into something an owner can approve line by line."}, {"name": "Review responses", "who": "Owner / broker", "when": "Any new Google review", "paste": ["the review", "what happened"], "prompt": "Draft a public reply to this review: [review]. What actually happened: [facts].\nThank them, respond to the specific issue, say what we did or will do, and invite them to contact the office. Never confirm the reviewer is a resident and include no details about their home or account. Under 80 words.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": [], "example": "Thank you for telling us. A repair that takes three visits is not the standard we hold ourselves to. We have changed how follow-up visits are booked so the same technician returns with the right part. Please call the office and ask for Renee so we can put this right.", "why": "It forbids confirming the reviewer is a resident, which protects privacy even when the review is unfair."}, {"name": "Vendor work orders", "who": "Maintenance coordinator", "when": "Sending any job to a vendor", "paste": ["the problem", "spending limit"], "prompt": "Write a work order for [vendor trade] at [address]: [problem]. Include access details to confirm, the not-to-exceed amount of [amount], photos required before and after, and who to call for approval.\nThen draft a polite follow-up to send if we have no update in two business days.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Vendor list", "Owner agreement"], "example": "Plumber needed at 88 Larch Court: kitchen faucet leaking at the base. Confirm access with the resident before arrival. Not to exceed $250 without approval; call Renee at the office to approve more. Send photos before and after.", "why": "The spending limit and the approval contact are in every order, so a vendor never has to guess."}, {"name": "New owner inquiries", "who": "Owner / broker", "when": "An owner asks about management", "paste": ["their message", "property details"], "prompt": "An owner sent this inquiry: [message]. Property: [details].\nDraft a reply that answers their question first, explains our fees from the management agreement in two sentences, lists three things we handle that they are probably doing themselves, and offers a rental analysis. Under 150 words. Then list three questions to ask on the phone.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "uses": ["Owner agreement"], "example": "Hi Tom, yes, we manage single homes in Meridian. Our fee is 8% of collected rent, plus half of the first month's rent when we place a new resident; there is no charge while the home is vacant. We'd be glad to send a free rental analysis for your address.", "why": "It answers their question first and takes your fees from the management agreement, so the quote is always the real one."}, {"name": "Ask the documents", "who": "Everyone", "when": "\"What does our lease say about...?\"", "paste": ["your question"], "prompt": "Using only our uploaded documents, answer: [question].\nQuote the exact sentence and name the document and section. If the documents do not cover it, or two documents disagree, say so plainly. Do not use outside knowledge.\n\nThis is a draft for a staff member to review. Use our uploaded documents; if they do not answer it, say so and ask. Write [CHECK] next to any legal deadline.", "example": "The lease allows two pets with written approval and a pet addendum (Lease, section 14). The house rules add a 60-pound limit for the apartment buildings only.", "uses": ["Lease", "House rules", "Owner agreement", "Resident FAQ"], "why": "\"Using only our uploaded documents\" and \"quote the exact sentence\" keep Claude from filling gaps with guesses."}], "documents": [{"name": "Lease", "why": "The source for fees, notice, pets, parking and who pays for what. Upload your current template."}, {"name": "House rules", "why": "Community rules that add to the lease, such as quiet hours and pet size limits."}, {"name": "Owner agreement", "why": "Your management agreement: fees, spending limits and what needs an owner's approval."}, {"name": "Notice templates", "why": "Your approved formal notices. Claude points to these instead of writing legal notices itself."}, {"name": "Move-out checklist", "why": "What you expect at move-out, so instructions and deductions stay consistent."}, {"name": "Vendor list", "why": "Trades and business contacts, so work orders go to the right place."}, {"name": "Resident FAQ", "why": "The questions you already answer every week, in your own words."}], "policy": [{"short": "A person reviews everything", "text": "Claude writes drafts. A staff member reads and owns every message before it goes out."}, {"short": "Keep personal data out", "text": "Never paste Social Security numbers, bank or card numbers, dates of birth, screening reports, ID photos or medical information."}, {"short": "No screening decisions", "text": "AI is never used to approve, deny, rank or summarize applicants."}, {"short": "Describe the home, not the person", "text": "Listings and replies describe the property and location. This keeps you inside fair housing rules."}, {"short": "Law comes from your documents", "text": "Anything marked [CHECK] is confirmed by a person against your templates or your attorney."}, {"short": "Work in the shared project", "text": "Use the team's shared Claude project so every answer draws on your documents."}, {"short": "Report wrong answers", "text": "Tell the owner or broker when a workflow gets something wrong, so it can be fixed for everyone."}, {"short": "New uses need sign-off", "text": "Uses of AI beyond these workflows are approved by the owner or broker first."}]};
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("map"), panel = document.getElementById("panel"), body = document.getElementById("body");
+const el = (n, a = {}, parent) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+document.getElementById("title").textContent = KIT.company + " on Claude";
+const SUB = { map: "Every light is something your team can hand to Claude today. Select one to get the prompt, or drag one to play.", list: "Everything your team can hand to Claude today. Select one to get the prompt." };
+document.getElementById("sub").textContent = SUB.map;
+document.getElementById("foot").textContent = KIT.footer || "";
+
+// ---- layout: three constellations -------------------------------------------------
+const HUB = { x: 600, y: 548 }, DOCS = { x: 1235, y: 300 }, RULES = { x: 1215, y: 765 };
+const nodes = {}, links = [];
+const pol = (c, r, a) => ({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
+const add = (id, n) => (nodes[id] = Object.assign({ id, links: [] }, n));
+const link = (a, b, cls = "") => { const l = { a, b, cls }; links.push(l); nodes[a].links.push(l); nodes[b].links.push(l); return l; };
+
+add("hub", { kind: "hub", label: KIT.company, ...HUB, r: 11 });
+add("docs", { kind: "hub", label: "Your documents", ...DOCS, r: 8 });
+add("rules", { kind: "hub", label: "House rules for AI", ...RULES, r: 8 });
+link("hub", "docs", "trunk"); link("hub", "rules", "trunk"); link("docs", "rules", "trunk");
+
+const W = KIT.workflows.length;
+KIT.workflows.forEach((w, i) => {
+  const a = -Math.PI / 2 + i * (2 * Math.PI / W);
+  add("w" + i, { kind: "wf", label: w.name, data: w, a, ...pol(HUB, 205, a), r: 6.5 });
+  link("hub", "w" + i);
+  const L = w.paste.length, fan = (2 * Math.PI / W) * .78;
+  w.paste.forEach((p, j) => {
+    const la = a + (L === 1 ? 0 : (j / (L - 1) - .5) * fan);
+    add(`w${i}l${j}`, { kind: "leaf", label: p, a: la, ...pol(HUB, 305, la), r: 3 });
+    link("w" + i, `w${i}l${j}`);
+  });
+});
+KIT.documents.forEach((d, i) => {
+  const a = -Math.PI * .8 + i * (2 * Math.PI / KIT.documents.length);
+  add("d" + i, { kind: "doc", label: d.name, data: d, a, ...pol(DOCS, 150, a), r: 5 });
+  link("docs", "d" + i);
+});
+KIT.policy.forEach((p, i) => {
+  const a = -Math.PI * .375 + i * (2 * Math.PI / KIT.policy.length);
+  add("r" + i, { kind: "rule", label: p.short, data: p, a, ...pol(RULES, 132, a), r: 5 });
+  link("rules", "r" + i);
+});
+KIT.workflows.forEach((w, i) => (w.uses || []).forEach(name => {
+  const di = KIT.documents.findIndex(d => d.name === name);
+  if (di >= 0) link("w" + i, "d" + di, "cross");
+}));
+
+// ---- draw ---------------------------------------------------------------------------
+const gs = el("g", { "aria-hidden": "true" }, svg), gl = el("g", {}, svg), gn = el("g", {}, svg);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 220; i++) {                                                     // a quiet field of stars behind the map
+  const c = el("circle", { class: "star" + (i % 5 ? "" : " tw"), cx: (-250 + rnd() * 2100).toFixed(0), cy: (-200 + rnd() * 1400).toFixed(0), r: (.6 + rnd() * 1.3).toFixed(2), opacity: (.2 + rnd() * .5).toFixed(2) }, gs);
+  c.style.setProperty("--d", (rnd() * 4.5).toFixed(1) + "s");
+}
+links.forEach((l, i) => {
+  const A = nodes[l.a], B = nodes[l.b];
+  let d = `M${A.x},${A.y}L${B.x},${B.y}`;
+  if (l.cls === "cross") { const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 90; d = `M${A.x},${A.y}Q${mx},${my} ${B.x},${B.y}`; }
+  l.el = el("path", { d, class: "link " + l.cls + (l.cls === "cross" ? "" : " draw") }, gl);
+  if (l.cls !== "cross") { const len = Math.hypot(B.x - A.x, B.y - A.y); l.el.style.setProperty("--len", len); l.el.style.setProperty("--d", (Math.hypot(A.x - HUB.x, A.y - HUB.y) / 900) + "s"); }
+});
+Object.values(nodes).forEach(n => {
+  const interactive = n.kind !== "leaf" && n.kind !== "hub";
+  const g = el("g", { class: `node ${n.kind} pop`, transform: `translate(${n.x},${n.y})` }, gn);
+  g.style.setProperty("--d", (.25 + Math.hypot(n.x - HUB.x, n.y - HUB.y) / 800) + "s");
+  if (interactive) { g.setAttribute("tabindex", "0"); g.setAttribute("role", "button"); g.setAttribute("aria-label", n.label); }
+  if (n.kind !== "leaf") el("circle", { class: "halo", r: n.r * 2.6 }, g);
+  el("circle", { class: "dot", r: n.r }, g);
+  const t = el("text", {}, g); t.textContent = n.label;
+  if (n.kind === "hub") { t.setAttribute("text-anchor", "middle"); t.setAttribute("y", n.id === "hub" ? 38 : -20); }
+  else if (n.kind === "leaf") {            // run the label out along its spoke
+    let deg = n.a * 180 / Math.PI, flip = Math.cos(n.a) < 0;
+    t.setAttribute("transform", `rotate(${flip ? deg + 180 : deg})`);
+    t.setAttribute("x", flip ? -9 : 9); t.setAttribute("y", 3.5); t.setAttribute("text-anchor", flip ? "end" : "start");
+  } else {
+    const right = Math.cos(n.a) >= 0, flat = Math.abs(Math.cos(n.a)) < .35;
+    if (n.kind === "wf") {                 // name sits above or below the light, clear of its spokes
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("x", 0); t.setAttribute("y", Math.sin(n.a) > .3 ? 23 : -14);
+    } else {
+      t.setAttribute("text-anchor", flat ? "middle" : right ? "start" : "end");
+      t.setAttribute("x", flat ? 0 : right ? 11 : -11); t.setAttribute("y", flat ? (Math.sin(n.a) < 0 ? -12 : 20) : 4);
+    }
+  }
+  n.el = g;
+  if (interactive) {
+    g.addEventListener("click", () => open(n.id));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n.id); } });
+    g.addEventListener("mouseenter", () => glow(n.id)); g.addEventListener("mouseleave", () => glow(current));
+    g.addEventListener("focus", () => glow(n.id));
+  }
+});
+
+// ---- motion: the map drifts slowly, and any light can be dragged and springs back ----
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const centerOf = { wf: "hub", leaf: "hub", doc: "docs", rule: "rules" };
+Object.values(nodes).forEach((n, i) => {
+  n.x0 = n.x; n.y0 = n.y; n.dx = 0; n.dy = 0; n.ph = i * 1.7;
+  const c = nodes[centerOf[n.kind]];
+  if (c) { n.c = c; n.r0 = Math.hypot(n.x - c.x, n.y - c.y); n.a0 = Math.atan2(n.y - c.y, n.x - c.x); }
+});
+const pathFor = l => {
+  const A = nodes[l.a], B = nodes[l.b];
+  if (l.cls !== "cross") return `M${A.x},${A.y}L${B.x},${B.y}`;
+  return `M${A.x},${A.y}Q${(A.x + B.x) / 2},${(A.y + B.y) / 2 - 90} ${B.x},${B.y}`;
+};
+const sway = { hub: [.045, .16, 0], docs: [.09, .21, 2], rules: [.09, .19, 4] };   // [radians, speed, phase] per constellation
+function place(t) {
+  for (const id of ["hub", "docs", "rules"]) {                                      // the three centres bob first
+    const n = nodes[id], k = id === "hub" ? 5 : 11;
+    n.x = n.x0 + k * Math.sin(t * .23 + n.ph) + n.dx; n.y = n.y0 + k * Math.cos(t * .19 + n.ph) + n.dy;
+  }
+  for (const n of Object.values(nodes)) {
+    if (n.c) {
+      const [amp, sp, ph] = sway[n.c.id];
+      const a = n.a0 + amp * Math.sin(t * sp + ph) + .012 * Math.sin(t * .6 + n.ph);
+      const r = n.r0 * (1 + .018 * Math.sin(t * .45 + n.ph));
+      n.x = n.c.x + r * Math.cos(a) + n.dx; n.y = n.c.y + r * Math.sin(a) + n.dy;
+    }
+    if (n !== dragging) { n.dx *= .9; n.dy *= .9; }                                 // spring back after a drag
+    n.el.setAttribute("transform", `translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`);
+  }
+  for (const l of links) l.el.setAttribute("d", pathFor(l));
+}
+let dragging = null, moved = 0, t0 = null;
+function frame(ms) { if (t0 === null) t0 = ms; place((ms - t0) / 1000); requestAnimationFrame(frame); }
+setTimeout(() => {                                                                  // start once the lines have drawn
+  links.forEach(l => { l.el.classList.remove("draw"); l.el.style.strokeDasharray = ""; });
+  if (!still) requestAnimationFrame(frame);
+}, still ? 0 : 2400);
+const toMap = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+Object.values(nodes).forEach(n => {
+  if (n.kind === "leaf") return;
+  n.el.addEventListener("pointerdown", e => { dragging = n; moved = 0; n.grab = toMap(e); n.gdx = n.dx; n.gdy = n.dy; n.el.setPointerCapture(e.pointerId); });
+  n.el.addEventListener("pointermove", e => {
+    if (dragging !== n) return;
+    const p = toMap(e); n.dx = n.gdx + p.x - n.grab.x; n.dy = n.gdy + p.y - n.grab.y; moved = Math.hypot(p.x - n.grab.x, p.y - n.grab.y);
+    if (still) place(0);
+  });
+  const drop = () => { if (dragging === n) { dragging = null; if (still) { n.dx = n.dy = 0; place(0); } } };
+  n.el.addEventListener("pointerup", drop); n.el.addEventListener("pointercancel", drop);
+  n.el.addEventListener("click", e => { if (moved > 6) { e.stopImmediatePropagation(); moved = 0; } }, true);   // a drag is not a click
+});
+
+// ---- camera: the map moves in on whatever is selected ----
+const HOME = [0, 0, 1600, 1000]; let vb = HOME.slice(), vbTo = HOME, camOn = false;
+function cam() {
+  let far = 0; vb = vb.map((v, i) => { const d = vbTo[i] - v; far = Math.max(far, Math.abs(d)); return still ? vbTo[i] : v + d * .14; });
+  if (far < .5) vb = vbTo.slice();
+  svg.setAttribute("viewBox", vb.map(v => v.toFixed(1)).join(" "));
+  if (far >= .5 && !still) requestAnimationFrame(cam); else camOn = false;
+}
+function look(n) {
+  if (!n) vbTo = HOME; else { const c = n.c || n, x = n.x0 * .72 + c.x0 * .28, y = n.y0 * .72 + c.y0 * .28, w = 860, h = 620; vbTo = [x - w / 2, y - h / 2, w, h]; }
+  if (!camOn) { camOn = true; requestAnimationFrame(cam); }
+}
+
+// ---- behaviour ----------------------------------------------------------------------
+let current = null;
+function glow(id) {
+  Object.values(nodes).forEach(n => n.el.classList.remove("on")); links.forEach(l => l.el.classList.remove("on"));
+  svg.classList.toggle("dim", !!id);
+  if (!id) return;
+  const n = nodes[id]; n.el.classList.add("on");
+  n.links.forEach(l => { l.el.classList.add("on"); nodes[l.a].el.classList.add("on"); nodes[l.b].el.classList.add("on"); });
+}
+function open(id) {
+  current = id; glow(id); look(nodes[id]);
+  const n = nodes[id], d = n.data; let h = "";
+  if (n.kind === "wf") {
+    h = `<h2>${esc(d.name)}</h2><dl><dt>Who</dt><dd>${esc(d.who)}</dd><dt>When</dt><dd>${esc(d.when)}</dd><dt>Paste in</dt><dd>${esc(d.paste.join(", "))}</dd></dl>
+      <pre id="prompt">${esc(d.prompt)}</pre><button class="copy" id="copy">Copy prompt</button><a class="open-claude" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>`;
+    if (d.example) h += `<h3>What comes back</h3><blockquote>${esc(d.example)}</blockquote>`;
+    if (d.why) h += `<h3>Why it is written this way</h3><p>${esc(d.why)}</p>`;
+    if (d.uses && d.uses.length) h += `<p class="uses">Draws on: ${d.uses.map(esc).join(", ")}</p>`;
+  } else if (n.kind === "doc") {
+    const used = KIT.workflows.map((w, i) => (w.uses || []).includes(d.name) ? `<a href="#" data-go="w${i}">${esc(w.name)}</a>` : "").filter(Boolean);
+    h = `<h2>${esc(d.name)}</h2><p>${esc(d.why)}</p><p class="uses">${used.length ? "Used by: " + used.join(", ") : "Add it to your shared Claude project so every answer can cite it."}</p>`;
+  } else if (n.kind === "rule") {
+    h = `<h2>${esc(d.short)}</h2><p>${esc(d.text)}</p>`;
+  }
+  body.innerHTML = h; panel.classList.add("open"); document.body.classList.add("reading");
+  const c = document.getElementById("copy");
+  if (c) c.addEventListener("click", async () => {
+    const text = d.prompt;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    c.textContent = "Copied"; setTimeout(() => (c.textContent = "Copy prompt"), 1600);
+  });
+  body.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); open(a.dataset.go); }));
+  document.getElementById("close").focus({ preventScroll: true });
+}
+function shut() { const last = current; panel.classList.remove("open"); document.body.classList.remove("reading"); current = null; glow(null); look(null); if (last && nodes[last]) nodes[last].el.focus({ preventScroll: true }); }
+document.getElementById("close").addEventListener("click", shut);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && current) shut(); });
+svg.addEventListener("click", e => { if (e.target === svg && current) shut(); });
+
+// ---- list view (also the phone and print view) ------------------------------------
+const list = document.getElementById("list");
+const sec = (title, items) => `<section><h2>${title}</h2><ul>${items.join("")}</ul></section>`;
+list.innerHTML =
+  sec("Workflows", KIT.workflows.map((w, i) => `<li><a href="#" data-go="w${i}">${esc(w.name)}</a><span>${esc(w.who)}. ${esc(w.when)}</span></li>`)) +
+  sec("Your documents", KIT.documents.map((d, i) => `<li><a href="#" data-go="d${i}">${esc(d.name)}</a><span>${esc(d.why)}</span></li>`)) +
+  sec("House rules for AI", KIT.policy.map((p, i) => `<li><a href="#" data-go="r${i}">${esc(p.short)}</a><span>${esc(p.text)}</span></li>`));
+list.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); open(a.dataset.go); }));
+const vmap = document.getElementById("vmap"), vlist = document.getElementById("vlist");
+function view(asList) { document.getElementById("sub").textContent = asList ? SUB.list : SUB.map; document.body.classList.toggle("as-list", asList); vmap.setAttribute("aria-pressed", !asList); vlist.setAttribute("aria-pressed", asList); }
+vmap.addEventListener("click", () => view(false)); vlist.addEventListener("click", () => view(true));
+if (matchMedia("(max-width: 760px)").matches) view(true);
+</script>
+</body>
+</html>
